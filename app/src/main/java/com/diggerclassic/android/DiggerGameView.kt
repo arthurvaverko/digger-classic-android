@@ -12,8 +12,9 @@ import android.view.MotionEvent
 import android.view.View
 
 /**
- * Renders the authentic 640x400 Digger Remastered framebuffer with crisp
- * nearest-neighbor scaling and full-screen swipe gesture support.
+ * Fullscreen landscape renderer for the authentic 640x400 Digger Remastered
+ * framebuffer with crisp nearest-neighbor scaling, swipe-to-move steering,
+ * and press/tap/multi-touch-to-fire input.
  */
 class DiggerGameView @JvmOverloads constructor(
     context: Context,
@@ -33,12 +34,6 @@ class DiggerGameView @JvmOverloads constructor(
         isAntiAlias = false
     }
 
-    private val borderPaint = Paint().apply {
-        color = Color.parseColor("#2A2D42")
-        style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density * 1.5f
-    }
-
     private val srcRect = Rect(0, 0, DiggerNative.SCREEN_WIDTH, DiggerNative.SCREEN_HEIGHT)
     private val dstRect = Rect()
 
@@ -51,6 +46,10 @@ class DiggerGameView @JvmOverloads constructor(
 
     private var lastPolledPhase = -1
 
+    private val stationaryHoldRunnable = Runnable {
+        swipeController?.onStationaryHold()
+    }
+
     fun startRendering() {
         if (running) return
         running = true
@@ -59,6 +58,7 @@ class DiggerGameView @JvmOverloads constructor(
 
     fun stopRendering() {
         running = false
+        removeCallbacks(stationaryHoldRunnable)
         Choreographer.getInstance().removeFrameCallback(this)
     }
 
@@ -109,7 +109,6 @@ class DiggerGameView @JvmOverloads constructor(
         canvas.drawColor(Color.BLACK)
         if (dstRect.width() > 0 && dstRect.height() > 0) {
             canvas.drawBitmap(frameBitmap, srcRect, dstRect, pixelPaint)
-            canvas.drawRect(dstRect, borderPaint)
         }
     }
 
@@ -119,16 +118,28 @@ class DiggerGameView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 activePointerId = event.getPointerId(0)
                 controller.onTouchDown(event.x, event.y)
+                removeCallbacks(stationaryHoldRunnable)
+                postDelayed(stationaryHoldRunnable, PRESS_FIRE_DELAY_MS)
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Pressing anywhere with a second finger fires immediately while swiping!
+                controller.onSecondaryPointerDown()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 val idx = event.findPointerIndex(activePointerId)
                 if (idx >= 0) {
+                    val prevDir = controller.activeDirection
                     controller.onTouchMove(event.getX(idx), event.getY(idx))
+                    if (controller.activeDirection != prevDir) {
+                        removeCallbacks(stationaryHoldRunnable)
+                    }
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                removeCallbacks(stationaryHoldRunnable)
                 val idx = event.findPointerIndex(activePointerId)
                 if (idx >= 0) {
                     controller.onTouchUp(event.getX(idx), event.getY(idx))
@@ -141,17 +152,23 @@ class DiggerGameView @JvmOverloads constructor(
             MotionEvent.ACTION_POINTER_UP -> {
                 val ptrIndex = event.actionIndex
                 if (event.getPointerId(ptrIndex) == activePointerId) {
+                    removeCallbacks(stationaryHoldRunnable)
                     controller.onTouchUp(event.getX(ptrIndex), event.getY(ptrIndex))
                     activePointerId = MotionEvent.INVALID_POINTER_ID
                 }
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(stationaryHoldRunnable)
                 controller.onTouchCancel()
                 activePointerId = MotionEvent.INVALID_POINTER_ID
                 return true
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    companion object {
+        private const val PRESS_FIRE_DELAY_MS = 140L
     }
 }

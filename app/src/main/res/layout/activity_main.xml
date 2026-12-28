@@ -1,174 +1,192 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_cabinet"
-    android:orientation="vertical"
-    android:padding="6dp">
+    android:background="@android:color/black">
 
-    <!-- Compact retro arcade top HUD bar -->
-    <HorizontalScrollView
-        android:id="@+id/hudScroll"
+    <!-- Pure fullscreen Classic Digger 640x400 playfield (swipe to move, press to fire) -->
+    <com.diggerclassic.android.DiggerGameView
+        android:id="@+id/gameView"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
-        android:scrollbars="none">
+        android:layout_height="match_parent" />
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+    <!-- Subtle corner menu button (only shown when menu overlay is closed) -->
+    <Button
+        android:id="@+id/btnMenu"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:alpha="0.38"
+        android:background="@drawable/bg_hud_chip"
+        android:fontFamily="monospace"
+        android:gravity="center"
+        android:padding="0dp"
+        android:text="☰"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp" />
 
-            <Button
-                android:id="@+id/btnStartPause"
-                style="@style/HudChipButton"
-                android:text="@string/btn_start"
-                android:textColor="@color/accent_gold" />
-
-            <Button
-                android:id="@+id/btnMode"
-                style="@style/HudChipButton"
-                android:text="@string/btn_mode" />
-
-            <Button
-                android:id="@+id/btnMusic"
-                style="@style/HudChipButton"
-                android:text="@string/btn_music_on"
-                android:textColor="@color/accent_emerald" />
-
-            <Button
-                android:id="@+id/btnSfx"
-                style="@style/HudChipButton"
-                android:text="@string/btn_sfx_on"
-                android:textColor="@color/accent_emerald" />
-
-            <Button
-                android:id="@+id/btnSwipeMode"
-                style="@style/HudChipButton"
-                android:text="@string/btn_swipe"
-                android:textColor="@color/accent_cyan" />
-
-            <Button
-                android:id="@+id/btnDpadToggle"
-                style="@style/HudChipButton"
-                android:text="@string/btn_dpad" />
-
-            <Button
-                android:id="@+id/btnPalette"
-                style="@style/HudChipButton"
-                android:text="@string/btn_vga" />
-
-            <Button
-                android:id="@+id/btnSpeedDown"
-                style="@style/HudChipButton"
-                android:text="@string/btn_speed_down" />
-
-            <Button
-                android:id="@+id/btnSpeedUp"
-                style="@style/HudChipButton"
-                android:text="@string/btn_speed_up" />
-
-            <Button
-                android:id="@+id/btnTitle"
-                style="@style/HudChipButton"
-                android:text="@string/btn_quit_to_title"
-                android:layout_marginEnd="0dp" />
-        </LinearLayout>
-    </HorizontalScrollView>
-
-    <!-- Main stage: Portrait stacks GameView over Controls; Landscape arranges horizontally -->
-    <LinearLayout
-        android:id="@+id/stageContainer"
+    <!-- Collapsible quick-settings overlay (hidden during gameplay) -->
+    <FrameLayout
+        android:id="@+id/menuOverlay"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:layout_height="match_parent"
+        android:background="#B8000000"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
 
-        <com.diggerclassic.android.DiggerGameView
-            android:id="@+id/gameView"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1.15" />
-
-        <!-- Touch Control Deck (Swipe Pad + Fire/Stop) -->
         <LinearLayout
-            android:id="@+id/controlDeck"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="0.85"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.diggerclassic.android.SwipePadView
-                android:id="@+id/swipePad"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:layout_marginEnd="10dp" />
-
-            <LinearLayout
-                android:id="@+id/actionButtonsColumn"
-                android:layout_width="112dp"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <Button
-                    android:id="@+id/btnFire"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:background="@drawable/bg_fire_button"
-                    android:fontFamily="monospace"
-                    android:text="@string/btn_fire"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnStop"
-                    android:layout_width="96dp"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_stop_button"
-                    android:fontFamily="monospace"
-                    android:text="@string/btn_stop"
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- High-Score Initials On-Screen Keypad (shown automatically during PHASE_INITIALS) -->
-        <LinearLayout
-            android:id="@+id/initialsKeypadContainer"
-            android:layout_width="match_parent"
+            android:layout_width="280dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_gravity="center"
             android:background="@drawable/bg_swipe_pad"
             android:orientation="vertical"
-            android:padding="8dp"
-            android:visibility="gone">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="6dp"
+                android:layout_marginBottom="10dp"
                 android:fontFamily="monospace"
                 android:gravity="center"
-                android:text="@string/initials_prompt"
+                android:text="D I G G E R"
                 android:textColor="@color/accent_gold"
-                android:textSize="12sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/initialsRowsContainer"
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
+                android:layout_marginBottom="12dp"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="SWIPE TO MOVE  •  PRESS TO FIRE"
+                android:textColor="@color/text_muted"
+                android:textSize="10sp" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnStartPause"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/btn_pause"
+                    android:textColor="@color/accent_gold" />
+
+                <Button
+                    android:id="@+id/btnMode"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_mode" />
+
+                <Button
+                    android:id="@+id/btnTitle"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_quit_to_title"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnMusic"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/btn_music_on"
+                    android:textColor="@color/accent_emerald" />
+
+                <Button
+                    android:id="@+id/btnSfx"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_sfx_on"
+                    android:textColor="@color/accent_emerald" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnPalette"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/btn_vga" />
+
+                <Button
+                    android:id="@+id/btnSpeedDown"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.7"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/btn_speed_down" />
+
+                <Button
+                    android:id="@+id/btnSpeedUp"
+                    style="@style/HudChipButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.7"
+                    android:text="@string/btn_speed_up" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnCloseMenu"
+                style="@style/HudChipButton"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="0dp"
+                android:text="CLOSE"
+                android:textColor="@color/accent_cyan" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- High-Score Initials Floating Keypad (only appears during PHASE_INITIALS) -->
+    <LinearLayout
+        android:id="@+id/initialsKeypadContainer"
+        android:layout_width="420dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="10dp"
+        android:background="#E611131E"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:text="@string/initials_prompt"
+            android:textColor="@color/accent_gold"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/initialsRowsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </LinearLayout>
-</LinearLayout>
+
+</FrameLayout>

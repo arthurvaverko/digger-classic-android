@@ -6,13 +6,13 @@ import org.junit.Test
 class SwipeControllerTest {
 
     @Test
-    fun swipeAllFourDirectionsInLatchMode() {
+    fun swipeAllFourDirectionsSteersWithoutFiring() {
         val emitted = mutableListOf<Int>()
-        var taps = 0
+        var fires = 0
         val ctrl = SwipeController(
             thresholdPx = 40f,
             onDirectionChanged = { emitted.add(it) },
-            onTap = { taps++ }
+            onFirePress = { fires++ }
         )
 
         // Swipe right -> latches RIGHT even after finger lift
@@ -20,7 +20,7 @@ class SwipeControllerTest {
         ctrl.onTouchMove(160f, 105f)
         ctrl.onTouchUp(160f, 105f)
         assertEquals(DiggerNative.DIR_RIGHT, ctrl.activeDirection)
-        assertEquals(0, taps)
+        assertEquals(0, fires)
 
         // Swipe up -> latches UP
         ctrl.onTouchDown(100f, 100f)
@@ -40,6 +40,7 @@ class SwipeControllerTest {
         ctrl.onTouchUp(95f, 165f)
         assertEquals(DiggerNative.DIR_DOWN, ctrl.activeDirection)
 
+        assertEquals(0, fires)
         assertEquals(
             listOf(
                 DiggerNative.DIR_RIGHT,
@@ -54,10 +55,11 @@ class SwipeControllerTest {
     @Test
     fun continuousDragTurnsWithoutLiftingFinger() {
         val emitted = mutableListOf<Int>()
+        var fires = 0
         val ctrl = SwipeController(
             thresholdPx = 30f,
             onDirectionChanged = { emitted.add(it) },
-            onTap = {}
+            onFirePress = { fires++ }
         )
 
         ctrl.onTouchDown(100f, 100f)
@@ -68,6 +70,7 @@ class SwipeControllerTest {
         ctrl.onTouchMove(150f, 95f)  // turn UP immediately
         ctrl.onTouchUp(150f, 95f)
 
+        assertEquals(0, fires)
         assertEquals(
             listOf(
                 DiggerNative.DIR_RIGHT,
@@ -80,39 +83,47 @@ class SwipeControllerTest {
     }
 
     @Test
-    fun holdDragModeStopsOnFingerLift() {
-        val emitted = mutableListOf<Int>()
-        val ctrl = SwipeController(
-            thresholdPx = 30f,
-            onDirectionChanged = { emitted.add(it) },
-            onTap = {}
-        )
-        ctrl.mode = SwipeController.Mode.HOLD_DRAG
-
-        ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(145f, 100f)
-        assertEquals(DiggerNative.DIR_RIGHT, ctrl.activeDirection)
-        ctrl.onTouchUp(145f, 100f)
-        assertEquals(DiggerNative.DIR_NONE, ctrl.activeDirection)
-
-        assertEquals(listOf(DiggerNative.DIR_RIGHT, DiggerNative.DIR_NONE), emitted)
-    }
-
-    @Test
-    fun smallMovementRegistersAsTap() {
-        var taps = 0
+    fun pressTapAndStationaryHoldFireWithoutDoubleFiring() {
+        var fires = 0
         val emitted = mutableListOf<Int>()
         val ctrl = SwipeController(
             thresholdPx = 40f,
             onDirectionChanged = { emitted.add(it) },
-            onTap = { taps++ }
+            onFirePress = { fires++ }
+        )
+
+        // Quick tap fires once on lift
+        ctrl.onTouchDown(100f, 100f)
+        ctrl.onTouchMove(108f, 106f)
+        ctrl.onTouchUp(110f, 105f)
+        assertEquals(1, fires)
+
+        // Stationary press-hold fires immediately and does not double-fire on lift
+        ctrl.onTouchDown(200f, 200f)
+        ctrl.onStationaryHold()
+        assertEquals(2, fires)
+        ctrl.onTouchUp(200f, 200f)
+        assertEquals(2, fires)
+
+        assertEquals(emptyList<Int>(), emitted)
+    }
+
+    @Test
+    fun secondaryFingerPressFiresImmediatelyWhileSwiping() {
+        var fires = 0
+        val emitted = mutableListOf<Int>()
+        val ctrl = SwipeController(
+            thresholdPx = 30f,
+            onDirectionChanged = { emitted.add(it) },
+            onFirePress = { fires++ }
         )
 
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(110f, 108f)
-        ctrl.onTouchUp(112f, 106f)
+        ctrl.onTouchMove(150f, 100f) // Swiping RIGHT
+        ctrl.onSecondaryPointerDown() // Second finger presses to fire mid-swipe!
+        ctrl.onTouchUp(150f, 100f)
 
-        assertEquals(1, taps)
-        assertEquals(emptyList<Int>(), emitted)
+        assertEquals(listOf(DiggerNative.DIR_RIGHT), emitted)
+        assertEquals(1, fires)
     }
 }

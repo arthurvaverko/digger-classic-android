@@ -1,14 +1,13 @@
 package com.diggerclassic.android
 
-import android.annotation.SuppressLint
-import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -19,10 +18,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : AppCompatActivity() {
 
     private lateinit var gameView: DiggerGameView
-    private lateinit var swipePad: SwipePadView
-    private lateinit var stageContainer: LinearLayout
-    private lateinit var controlDeck: LinearLayout
-    private lateinit var actionButtonsColumn: LinearLayout
+    private lateinit var btnMenu: Button
+    private lateinit var menuOverlay: FrameLayout
     private lateinit var initialsKeypadContainer: LinearLayout
     private lateinit var initialsRowsContainer: LinearLayout
 
@@ -30,19 +27,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMode: Button
     private lateinit var btnMusic: Button
     private lateinit var btnSfx: Button
-    private lateinit var btnSwipeMode: Button
-    private lateinit var btnDpadToggle: Button
     private lateinit var btnPalette: Button
     private lateinit var btnSpeedDown: Button
     private lateinit var btnSpeedUp: Button
     private lateinit var btnTitle: Button
-    private lateinit var btnFire: Button
-    private lateinit var btnStop: Button
+    private lateinit var btnCloseMenu: Button
 
     private lateinit var swipeController: SwipeController
     private val audioPlayer = DiggerAudioPlayer()
 
     private var currentPhase = DiggerNative.PHASE_TITLE
+    private var menuOpen = false
     private var musicOn = true
     private var soundOn = true
     private var cgaPalette = false
@@ -50,15 +45,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         enableImmersiveMode()
 
         bindViews()
         setupSwipeController()
-        setupHudButtons()
-        setupActionButtons()
+        setupMenuControls()
         buildInitialsKeypad()
-        applyOrientationLayout(resources.configuration.orientation)
 
         // Start native Digger Remastered C engine (scores & ini persist in filesDir)
         DiggerNative.nativeStart(filesDir.absolutePath)
@@ -75,12 +69,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            enableImmersiveMode()
+        }
+    }
+
     private fun bindViews() {
         gameView = findViewById(R.id.gameView)
-        swipePad = findViewById(R.id.swipePad)
-        stageContainer = findViewById(R.id.stageContainer)
-        controlDeck = findViewById(R.id.controlDeck)
-        actionButtonsColumn = findViewById(R.id.actionButtonsColumn)
+        btnMenu = findViewById(R.id.btnMenu)
+        menuOverlay = findViewById(R.id.menuOverlay)
         initialsKeypadContainer = findViewById(R.id.initialsKeypadContainer)
         initialsRowsContainer = findViewById(R.id.initialsRowsContainer)
 
@@ -88,40 +87,35 @@ class MainActivity : AppCompatActivity() {
         btnMode = findViewById(R.id.btnMode)
         btnMusic = findViewById(R.id.btnMusic)
         btnSfx = findViewById(R.id.btnSfx)
-        btnSwipeMode = findViewById(R.id.btnSwipeMode)
-        btnDpadToggle = findViewById(R.id.btnDpadToggle)
         btnPalette = findViewById(R.id.btnPalette)
         btnSpeedDown = findViewById(R.id.btnSpeedDown)
         btnSpeedUp = findViewById(R.id.btnSpeedUp)
         btnTitle = findViewById(R.id.btnTitle)
-        btnFire = findViewById(R.id.btnFire)
-        btnStop = findViewById(R.id.btnStop)
+        btnCloseMenu = findViewById(R.id.btnCloseMenu)
     }
 
     private fun setupSwipeController() {
         val density = resources.displayMetrics.density
-        // ~18dp swipe threshold feels crisp and responsive on phones & tablets
-        val thresholdPx = 18f * density
+        // ~16dp swipe threshold feels razor-sharp and unambiguous in fullscreen landscape
+        val thresholdPx = 16f * density
 
         swipeController = SwipeController(
             thresholdPx = thresholdPx,
             onDirectionChanged = { dirMask ->
-                swipePad.activeDirection = dirMask
                 DiggerNative.nativeSetDirection(dirMask)
-                // If user swipes while on Title or Paused screen, start/resume immediately!
+                // Swiping on Title or Paused screen immediately starts/resumes gameplay
                 if (dirMask != DiggerNative.DIR_NONE &&
                     (currentPhase == DiggerNative.PHASE_TITLE || currentPhase == DiggerNative.PHASE_PAUSED)
                 ) {
                     DiggerNative.nativePushKey(DiggerNative.AK_START, ' '.code)
                 }
             },
-            onTap = {
+            onFirePress = {
                 when (currentPhase) {
                     DiggerNative.PHASE_TITLE, DiggerNative.PHASE_PAUSED -> {
                         DiggerNative.nativePushKey(DiggerNative.AK_START, ' '.code)
                     }
                     DiggerNative.PHASE_PLAYING -> {
-                        // Tapping game screen fires fireball!
                         DiggerNative.nativeFirePulse()
                     }
                 }
@@ -129,14 +123,24 @@ class MainActivity : AppCompatActivity() {
         )
 
         gameView.swipeController = swipeController
-        swipePad.swipeController = swipeController
         gameView.onPhasePolled = { phase ->
             runOnUiThread { onPhaseChanged(phase) }
         }
     }
 
-    private fun setupHudButtons() {
+    private fun setupMenuControls() {
+        btnMenu.setOnClickListener {
+            setMenuOpen(true)
+        }
+        btnCloseMenu.setOnClickListener {
+            setMenuOpen(false)
+        }
+        menuOverlay.setOnClickListener {
+            setMenuOpen(false)
+        }
+
         btnStartPause.setOnClickListener {
+            setMenuOpen(false)
             when (currentPhase) {
                 DiggerNative.PHASE_TITLE -> {
                     swipeController.stopMovement()
@@ -155,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         btnMode.setOnClickListener {
             if (currentPhase == DiggerNative.PHASE_TITLE) {
                 DiggerNative.nativePushKey(DiggerNative.AK_MODE, 'n'.code)
+                setMenuOpen(false)
             }
         }
 
@@ -168,32 +173,6 @@ class MainActivity : AppCompatActivity() {
             DiggerNative.nativePushKey(DiggerNative.AK_SOUND, 0)
             soundOn = !soundOn
             refreshAudioChipLabels()
-        }
-
-        btnSwipeMode.setOnClickListener {
-            swipeController.mode = if (swipeController.mode == SwipeController.Mode.SWIPE_LATCH) {
-                SwipeController.Mode.HOLD_DRAG
-            } else {
-                SwipeController.Mode.SWIPE_LATCH
-            }
-            btnSwipeMode.setText(
-                if (swipeController.mode == SwipeController.Mode.SWIPE_LATCH) {
-                    R.string.btn_swipe
-                } else {
-                    R.string.btn_hold
-                }
-            )
-            swipePad.invalidate()
-        }
-
-        btnDpadToggle.setOnClickListener {
-            swipePad.dpadMode = !swipePad.dpadMode
-            btnDpadToggle.setTextColor(
-                ContextCompat.getColor(
-                    this,
-                    if (swipePad.dpadMode) R.color.accent_gold else R.color.text_primary
-                )
-            )
         }
 
         btnPalette.setOnClickListener {
@@ -217,10 +196,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnTitle.setOnClickListener {
+            setMenuOpen(false)
             if (currentPhase == DiggerNative.PHASE_PLAYING || currentPhase == DiggerNative.PHASE_PAUSED) {
                 swipeController.stopMovement()
                 if (currentPhase == DiggerNative.PHASE_PAUSED) {
-                    // Unpause first, then exit to title
                     DiggerNative.nativePushKey(DiggerNative.AK_START, ' '.code)
                 }
                 DiggerNative.nativePushKey(DiggerNative.AK_EXIT, 27)
@@ -228,31 +207,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupActionButtons() {
-        btnFire.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    v.isPressed = true
-                    if (currentPhase == DiggerNative.PHASE_TITLE || currentPhase == DiggerNative.PHASE_PAUSED) {
-                        DiggerNative.nativePushKey(DiggerNative.AK_START, ' '.code)
-                    } else {
-                        DiggerNative.nativeSetFire(true)
-                        DiggerNative.nativeFirePulse()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.isPressed = false
-                    DiggerNative.nativeSetFire(false)
-                    true
-                }
-                else -> true
-            }
-        }
-
-        btnStop.setOnClickListener {
+    private fun setMenuOpen(open: Boolean) {
+        menuOpen = open
+        menuOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        btnMenu.visibility = if (open || currentPhase == DiggerNative.PHASE_INITIALS) View.GONE else View.VISIBLE
+        if (open) {
             swipeController.stopMovement()
+            musicOn = DiggerNative.nativeIsMusicOn()
+            soundOn = DiggerNative.nativeIsSoundOn()
+            refreshAudioChipLabels()
         }
     }
 
@@ -265,7 +228,7 @@ class MainActivity : AppCompatActivity() {
         )
         val density = resources.displayMetrics.density
         val keyMargin = (2 * density).toInt()
-        val keyHeight = (38 * density).toInt()
+        val keyHeight = (34 * density).toInt()
 
         initialsRowsContainer.removeAllViews()
         for (row in rows) {
@@ -276,14 +239,14 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = (4 * density).toInt()
+                    bottomMargin = (3 * density).toInt()
                 }
             }
             for (ch in row) {
                 val label = if (ch == '\b') "DEL" else ch.toString()
                 val btn = Button(this).apply {
                     text = label
-                    textSize = if (ch == '\b') 11f else 13f
+                    textSize = if (ch == '\b') 10f else 12f
                     isAllCaps = false
                     setPadding(0, 0, 0, 0)
                     setTextColor(
@@ -319,34 +282,31 @@ class MainActivity : AppCompatActivity() {
                 btnStartPause.setText(R.string.btn_start)
                 btnMode.visibility = View.VISIBLE
                 btnTitle.visibility = View.GONE
-                controlDeck.visibility = View.VISIBLE
                 initialsKeypadContainer.visibility = View.GONE
+                btnMenu.visibility = if (menuOpen) View.GONE else View.VISIBLE
             }
             DiggerNative.PHASE_PLAYING -> {
                 btnStartPause.setText(R.string.btn_pause)
                 btnMode.visibility = View.GONE
                 btnTitle.visibility = View.VISIBLE
-                controlDeck.visibility = View.VISIBLE
                 initialsKeypadContainer.visibility = View.GONE
+                btnMenu.visibility = if (menuOpen) View.GONE else View.VISIBLE
             }
             DiggerNative.PHASE_PAUSED -> {
                 swipeController.stopMovement()
                 btnStartPause.setText(R.string.btn_resume)
                 btnMode.visibility = View.GONE
                 btnTitle.visibility = View.VISIBLE
-                controlDeck.visibility = View.VISIBLE
                 initialsKeypadContainer.visibility = View.GONE
+                btnMenu.visibility = if (menuOpen) View.GONE else View.VISIBLE
             }
             DiggerNative.PHASE_INITIALS -> {
                 swipeController.stopMovement()
-                btnStartPause.setText(R.string.btn_start)
-                btnMode.visibility = View.GONE
-                btnTitle.visibility = View.GONE
-                controlDeck.visibility = View.GONE
+                setMenuOpen(false)
                 initialsKeypadContainer.visibility = View.VISIBLE
+                btnMenu.visibility = View.GONE
             }
         }
-        // Sync actual audio flags from engine
         musicOn = DiggerNative.nativeIsMusicOn()
         soundOn = DiggerNative.nativeIsSoundOn()
         refreshAudioChipLabels()
@@ -367,123 +327,6 @@ class MainActivity : AppCompatActivity() {
                 if (soundOn) R.color.accent_emerald else R.color.text_muted
             )
         )
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        applyOrientationLayout(newConfig.orientation)
-        enableImmersiveMode()
-    }
-
-    private fun detachFromParent(view: View) {
-        (view.parent as? ViewGroup)?.removeView(view)
-    }
-
-    private fun applyOrientationLayout(screenOrientation: Int) {
-        val density = resources.displayMetrics.density
-        val isLandscape = screenOrientation == Configuration.ORIENTATION_LANDSCAPE
-
-        // Reparent controls cleanly for ergonomic Portrait vs Landscape play without restarting game
-        detachFromParent(gameView)
-        detachFromParent(swipePad)
-        detachFromParent(actionButtonsColumn)
-        detachFromParent(initialsKeypadContainer)
-        detachFromParent(controlDeck)
-        stageContainer.removeAllViews()
-        controlDeck.removeAllViews()
-
-        if (isLandscape) {
-            stageContainer.orientation = LinearLayout.HORIZONTAL
-
-            // Left: Swipe Pad
-            swipePad.layoutParams = LinearLayout.LayoutParams(
-                (148 * density).toInt(),
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply {
-                marginEnd = (6 * density).toInt()
-            }
-            stageContainer.addView(swipePad)
-
-            // Center: Game View (plus initials keypad stacked below if active)
-            val centerCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    1f
-                )
-            }
-            gameView.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-            centerCol.addView(gameView)
-            initialsKeypadContainer.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = (4 * density).toInt()
-            }
-            centerCol.addView(initialsKeypadContainer)
-            stageContainer.addView(centerCol)
-
-            // Right: Fire & Stop buttons
-            actionButtonsColumn.layoutParams = LinearLayout.LayoutParams(
-                (108 * density).toInt(),
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply {
-                marginStart = (6 * density).toInt()
-            }
-            stageContainer.addView(actionButtonsColumn)
-            controlDeck.visibility = View.GONE
-        } else {
-            stageContainer.orientation = LinearLayout.VERTICAL
-
-            gameView.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1.15f
-            )
-            stageContainer.addView(gameView)
-
-            controlDeck.orientation = LinearLayout.HORIZONTAL
-            controlDeck.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                0.85f
-            ).apply {
-                topMargin = (8 * density).toInt()
-            }
-
-            swipePad.layoutParams = LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                1f
-            ).apply {
-                marginEnd = (10 * density).toInt()
-            }
-            controlDeck.addView(swipePad)
-
-            actionButtonsColumn.layoutParams = LinearLayout.LayoutParams(
-                (112 * density).toInt(),
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            controlDeck.addView(actionButtonsColumn)
-
-            stageContainer.addView(controlDeck)
-
-            initialsKeypadContainer.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = (8 * density).toInt()
-            }
-            stageContainer.addView(initialsKeypadContainer)
-
-            controlDeck.visibility =
-                if (currentPhase == DiggerNative.PHASE_INITIALS) View.GONE else View.VISIBLE
-        }
     }
 
     override fun onResume() {
@@ -509,7 +352,7 @@ class MainActivity : AppCompatActivity() {
         audioPlayer.stop()
     }
 
-    // Physical keyboard / Bluetooth gamepad support in addition to mobile swipes
+    // Physical keyboard / Bluetooth gamepad support in addition to fullscreen swipes
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (currentPhase == DiggerNative.PHASE_INITIALS) {
             val unicode = event.unicodeChar
@@ -563,6 +406,10 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
+                if (menuOpen) {
+                    setMenuOpen(false)
+                    return true
+                }
                 if (currentPhase == DiggerNative.PHASE_PLAYING || currentPhase == DiggerNative.PHASE_PAUSED) {
                     swipeController.stopMovement()
                     if (currentPhase == DiggerNative.PHASE_PAUSED) {
