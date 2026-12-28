@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Digger Classic</string>
+    <string name="btn_start">START</string>
+    <string name="btn_pause">PAUSE</string>
+    <string name="btn_resume">RESUME</string>
+    <string name="btn_mode">MODE</string>
+    <string name="btn_music_on">MUS ON</string>
+    <string name="btn_music_off">MUS OFF</string>
+    <string name="btn_sfx_on">SFX ON</string>
+    <string name="btn_sfx_off">SFX OFF</string>
+    <string name="btn_vga">VGA</string>
+    <string name="btn_cga">CGA</string>
+    <string name="btn_swipe">SWIPE</string>
+    <string name="btn_hold">HOLD</string>
+    <string name="btn_dpad">D-PAD</string>
+    <string name="btn_fire">FIRE</string>
+    <string name="btn_stop">STOP</string>
+    <string name="btn_speed_down">SPD-</string>
+    <string name="btn_speed_up">SPD+</string>
+    <string name="btn_quit_to_title">TITLE</string>
+    <string name="swipe_hint">SWIPE TO STEER • TAP GAME TO START</string>
+    <string name="initials_prompt">ENTER HIGH SCORE INITIALS</string>
+</resources>
