@@ -19,7 +19,7 @@ This is **not** a remake — it compiles the genuine C game logic, original 16-c
 
 ## Installing the APK
 
-Download the pre-built APK from the [Releases](../../releases) page and install it on any Android 7.0+ (API 24+) device (`arm64-v8a`, `armeabi-v7a`, and `x86_64` ABIs included).
+Download the pre-built signed APK directly from [`releases/digger-classic-v1.0.0.apk`](https://github.com/arthurvaverko/digger-classic-android/raw/main/releases/digger-classic-v1.0.0.apk) (or from the [Releases](https://github.com/arthurvaverko/digger-classic-android/releases) page) and install it on any Android 7.0+ (API 24+) device (`arm64-v8a`, `armeabi-v7a`, and `x86_64` ABIs included).
 
 ## Building from Source
 
