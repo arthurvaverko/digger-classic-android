@@ -96,8 +96,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupSwipeController() {
         val density = resources.displayMetrics.density
-        // ~9dp swipe threshold gives instant flick recognition while cleanly separating taps
-        val thresholdPx = 9f * density
+        // ~14dp threshold balances fast flick recognition with clean cardinal accuracy
+        val thresholdPx = 14f * density
 
         swipeController = SwipeController(
             thresholdPx = thresholdPx,

@@ -11,30 +11,30 @@ class SwipeControllerTest {
         val feedback = mutableListOf<Int>()
         var fires = 0
         val ctrl = SwipeController(
-            thresholdPx = 24f,
+            thresholdPx = 36f,
             onDirectionChanged = { emitted.add(it) },
             onSwipeFeedback = { dir, _, _ -> feedback.add(dir) },
             onFirePress = { _, _ -> fires++ }
         )
 
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(135f, 102f)
-        ctrl.onTouchUp(135f, 102f)
+        ctrl.onTouchMove(145f, 104f)
+        ctrl.onTouchUp(145f, 104f)
         assertEquals(DiggerNative.DIR_RIGHT, ctrl.activeDirection)
 
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(102f, 65f)
-        ctrl.onTouchUp(102f, 65f)
+        ctrl.onTouchMove(104f, 55f)
+        ctrl.onTouchUp(104f, 55f)
         assertEquals(DiggerNative.DIR_UP, ctrl.activeDirection)
 
         ctrl.onTouchDown(200f, 100f)
-        ctrl.onTouchMove(165f, 104f)
-        ctrl.onTouchUp(165f, 104f)
+        ctrl.onTouchMove(155f, 104f)
+        ctrl.onTouchUp(155f, 104f)
         assertEquals(DiggerNative.DIR_LEFT, ctrl.activeDirection)
 
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(98f, 138f)
-        ctrl.onTouchUp(98f, 138f)
+        ctrl.onTouchMove(96f, 145f)
+        ctrl.onTouchUp(96f, 145f)
         assertEquals(DiggerNative.DIR_DOWN, ctrl.activeDirection)
 
         assertEquals(0, fires)
@@ -51,22 +51,69 @@ class SwipeControllerTest {
     }
 
     @Test
-    fun peakTrackingEnablesZeroDeadzoneInstantReversal() {
+    fun curvedLeftThumbArcDoesNotMisclassifyAsUp() {
         val emitted = mutableListOf<Int>()
         val ctrl = SwipeController(
-            thresholdPx = 24f,
+            thresholdPx = 36f,
             onDirectionChanged = { emitted.add(it) },
             onFirePress = { _, _ -> }
         )
 
-        // Drag far right to x=350, then pull back left by just 25px -> reverses immediately!
+        // Realistic 18-degree curved thumb swipe LEFT across 200px (with 65px upward arc)
+        ctrl.onTouchDown(500f, 300f)
+        ctrl.onTouchMove(460f, 288f)
+        ctrl.onTouchMove(420f, 275f)
+        ctrl.onTouchMove(380f, 262f)
+        ctrl.onTouchMove(340f, 249f)
+        ctrl.onTouchMove(300f, 235f)
+        // Plus slight upward thumb peel-off jump on ACTION_UP
+        ctrl.onTouchUp(295f, 190f)
+
+        assertEquals(listOf(DiggerNative.DIR_LEFT), emitted)
+        assertEquals(DiggerNative.DIR_LEFT, ctrl.activeDirection)
+    }
+
+    @Test
+    fun curvedUpThumbArcDoesNotMisclassifyAsLeft() {
+        val emitted = mutableListOf<Int>()
+        val ctrl = SwipeController(
+            thresholdPx = 36f,
+            onDirectionChanged = { emitted.add(it) },
+            onFirePress = { _, _ -> }
+        )
+
+        // Realistic 18-degree curved thumb swipe UP across 200px (with 65px leftward arc)
+        ctrl.onTouchDown(400f, 500f)
+        ctrl.onTouchMove(388f, 460f)
+        ctrl.onTouchMove(375f, 420f)
+        ctrl.onTouchMove(362f, 380f)
+        ctrl.onTouchMove(349f, 340f)
+        ctrl.onTouchMove(335f, 300f)
+        // Plus slight leftward thumb peel-off jump on ACTION_UP
+        ctrl.onTouchUp(290f, 295f)
+
+        assertEquals(listOf(DiggerNative.DIR_UP), emitted)
+        assertEquals(DiggerNative.DIR_UP, ctrl.activeDirection)
+    }
+
+    @Test
+    fun genuineContinuousReversalAndCornerTurnStillTriggerCleanly() {
+        val emitted = mutableListOf<Int>()
+        val ctrl = SwipeController(
+            thresholdPx = 36f,
+            onDirectionChanged = { emitted.add(it) },
+            onFirePress = { _, _ -> }
+        )
+
+        // Drag far right to x=350, then reverse left cleanly, then bend up cleanly
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(130f, 100f) // RIGHT
-        ctrl.onTouchMove(250f, 100f) // continue RIGHT (peak anchor slides to 250)
-        ctrl.onTouchMove(350f, 100f) // continue RIGHT (peak anchor slides to 350)
-        ctrl.onTouchMove(325f, 100f) // pull left just 25px (>24px threshold) -> LEFT immediately!
-        ctrl.onTouchMove(325f, 70f)  // bend up just 30px -> UP immediately!
-        ctrl.onTouchUp(325f, 70f)
+        ctrl.onTouchMove(145f, 100f) // RIGHT
+        ctrl.onTouchMove(250f, 100f) // continue RIGHT (anchor slides to 250, 100)
+        ctrl.onTouchMove(350f, 100f) // continue RIGHT (anchor slides to 350, 100)
+        ctrl.onTouchMove(320f, 100f) // start reversing left (30px < 48.6px turn threshold)
+        ctrl.onTouchMove(295f, 100f) // 55px left from turnaround -> LEFT!
+        ctrl.onTouchMove(295f, 40f)  // 60px up -> UP!
+        ctrl.onTouchUp(295f, 40f)
 
         assertEquals(
             listOf(
@@ -83,7 +130,7 @@ class SwipeControllerTest {
         var fires = 0
         val emitted = mutableListOf<Int>()
         val ctrl = SwipeController(
-            thresholdPx = 30f,
+            thresholdPx = 36f,
             onDirectionChanged = { emitted.add(it) },
             onFirePress = { _, _ -> fires++ }
         )
@@ -109,15 +156,15 @@ class SwipeControllerTest {
         var fires = 0
         val emitted = mutableListOf<Int>()
         val ctrl = SwipeController(
-            thresholdPx = 24f,
+            thresholdPx = 36f,
             onDirectionChanged = { emitted.add(it) },
             onFirePress = { _, _ -> fires++ }
         )
 
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(135f, 100f) // Swiping RIGHT
+        ctrl.onTouchMove(145f, 100f) // Swiping RIGHT
         ctrl.onSecondaryPointerDown(600f, 200f) // Second finger presses to fire mid-swipe!
-        ctrl.onTouchUp(135f, 100f)
+        ctrl.onTouchUp(145f, 100f)
 
         assertEquals(listOf(DiggerNative.DIR_RIGHT), emitted)
         assertEquals(1, fires)
@@ -128,20 +175,20 @@ class SwipeControllerTest {
         val dirChanges = mutableListOf<Int>()
         val feedbacks = mutableListOf<Int>()
         val ctrl = SwipeController(
-            thresholdPx = 24f,
+            thresholdPx = 36f,
             onDirectionChanged = { dirChanges.add(it) },
             onSwipeFeedback = { d, _, _ -> feedbacks.add(d) },
             onFirePress = { _, _ -> }
         )
 
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(135f, 100f)
-        ctrl.onTouchUp(135f, 100f)
+        ctrl.onTouchMove(145f, 100f)
+        ctrl.onTouchUp(145f, 100f)
 
         // Swipe RIGHT again
         ctrl.onTouchDown(100f, 100f)
-        ctrl.onTouchMove(135f, 100f)
-        ctrl.onTouchUp(135f, 100f)
+        ctrl.onTouchMove(145f, 100f)
+        ctrl.onTouchUp(145f, 100f)
 
         assertEquals(listOf(DiggerNative.DIR_RIGHT), dirChanges)
         assertEquals(listOf(DiggerNative.DIR_RIGHT, DiggerNative.DIR_RIGHT), feedbacks)

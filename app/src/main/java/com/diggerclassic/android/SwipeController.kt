@@ -1,17 +1,24 @@
 package com.diggerclassic.android
 
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
- * Low-latency fullscreen mobile controller for Classic Digger:
- * - Swipe anywhere (Up / Down / Left / Right) to steer Digger continuously.
- * - Peak-tracking anchor slides along your active drag so reversing or turning 90°
- *   triggers immediately after just [thresholdPx] with zero backtrack dead-zone.
+ * Accurate, low-latency fullscreen mobile swipe controller for Classic Digger:
+ * - Swipe anywhere (Up / Down / Left / Right) to steer Digger.
+ * - While continuing along a committed direction, both anchor axes slide together
+ *   with the finger so natural curved thumb arcs NEVER accumulate perpendicular
+ *   drift into false 90° turns.
+ * - A cardinal dominance ratio prevents diagonal thumb roll-on jitter from
+ *   misclassifying Left as Up (or Up as Left).
+ * - End-of-swipe finger lift (ACTION_UP) ignores pad peel-off jitter once a
+ *   direction has already been committed in that gesture.
  * - Press / tap anywhere (quick tap, brief hold, or second finger while swiping)
  *   to fire — or start/resume from the Title / Paused screens.
  */
 class SwipeController(
     private val thresholdPx: Float,
+    private val turnThresholdPx: Float = thresholdPx * 1.35f,
     private val onDirectionChanged: (dirMask: Int) -> Unit,
     private val onSwipeFeedback: (dirMask: Int, x: Float, y: Float) -> Unit = { _, _, _ -> },
     private val onFirePress: (x: Float, y: Float) -> Unit
@@ -45,27 +52,47 @@ class SwipeController(
             return
         }
 
+        val stepDx = x - lastX
+        val stepDy = y - lastY
         lastX = x
         lastY = y
 
-        // If we already committed a direction in this drag, advance the peak anchor
-        // along the active axis so reversing or turning 90° has ZERO backtrack dead-zone.
-        if (gestureCommittedDir != DiggerNative.DIR_NONE) {
-            when (gestureCommittedDir) {
-                DiggerNative.DIR_RIGHT -> if (x > anchorX) anchorX = x
-                DiggerNative.DIR_LEFT -> if (x < anchorX) anchorX = x
-                DiggerNative.DIR_DOWN -> if (y > anchorY) anchorY = y
-                DiggerNative.DIR_UP -> if (y < anchorY) anchorY = y
-            }
+        // If a direction is already committed in this drag and the finger's instantaneous
+        // motion is still predominantly along that same direction, slide BOTH anchor axes
+        // forward together. This prevents natural curved thumb arcs from accumulating
+        // perpendicular drift (e.g. a leftward arc falsely triggering UP).
+        if (gestureCommittedDir != DiggerNative.DIR_NONE && isContinuingInCommittedDir(stepDx, stepDy)) {
+            anchorX = x
+            anchorY = y
+            return
         }
 
         val dx = x - anchorX
         val dy = y - anchorY
         val absDx = abs(dx)
         val absDy = abs(dy)
-        val maxDelta = maxOf(absDx, absDy)
+        val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
 
-        if (maxDelta < thresholdPx) {
+        val requiredDist = if (gestureCommittedDir == DiggerNative.DIR_NONE) {
+            thresholdPx
+        } else {
+            turnThresholdPx
+        }
+        if (dist < requiredDist) {
+            return
+        }
+
+        // Require the dominant axis to clearly beat the minor axis so diagonal
+        // roll-on noise doesn't snap to the wrong direction. If the user drags well
+        // beyond the threshold (1.75x), fall back to the stronger axis so input never stalls.
+        val requiredRatio = if (gestureCommittedDir == DiggerNative.DIR_NONE) {
+            INITIAL_AXIS_RATIO
+        } else {
+            TURN_AXIS_RATIO
+        }
+        val major = maxOf(absDx, absDy)
+        val minor = minOf(absDx, absDy)
+        if (minor > 0f && major < minor * requiredRatio && dist < requiredDist * 1.75f) {
             return
         }
 
@@ -82,6 +109,24 @@ class SwipeController(
             anchorY = y
             setDirection(newDir)
             onSwipeFeedback(newDir, x, y)
+        } else {
+            anchorX = x
+            anchorY = y
+        }
+    }
+
+    private fun isContinuingInCommittedDir(stepDx: Float, stepDy: Float): Boolean {
+        val absStepX = abs(stepDx)
+        val absStepY = abs(stepDy)
+        if (absStepX < 0.5f && absStepY < 0.5f) {
+            return false
+        }
+        return when (gestureCommittedDir) {
+            DiggerNative.DIR_RIGHT -> stepDx > 0f && absStepX >= absStepY
+            DiggerNative.DIR_LEFT -> stepDx < 0f && absStepX >= absStepY
+            DiggerNative.DIR_DOWN -> stepDy > 0f && absStepY >= absStepX
+            DiggerNative.DIR_UP -> stepDy < 0f && absStepY >= absStepX
+            else -> false
         }
     }
 
@@ -106,8 +151,12 @@ class SwipeController(
 
     fun onTouchUp(x: Float, y: Float) {
         if (!pointerActive) return
-        // Final check in case a fast flick crossed threshold right on ACTION_UP
-        onTouchMove(x, y)
+        // Only evaluate the final ACTION_UP point if no swipe has committed yet
+        // (catches ultra-fast 1-sample flicks while ignoring finger peel-off jitter
+        // at the end of an already-committed swipe).
+        if (!movedPastThreshold) {
+            onTouchMove(x, y)
+        }
         val shouldFireOnLift = !movedPastThreshold && !firedDuringPress
         pointerActive = false
         firedDuringPress = false
@@ -137,5 +186,10 @@ class SwipeController(
             activeDirection = dirMask
             onDirectionChanged(dirMask)
         }
+    }
+
+    companion object {
+        private const val INITIAL_AXIS_RATIO = 1.35f
+        private const val TURN_AXIS_RATIO = 1.45f
     }
 }

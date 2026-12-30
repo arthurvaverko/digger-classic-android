@@ -432,7 +432,7 @@ class DiggerGameView @JvmOverloads constructor(
     }
 
     companion object {
-        private const val PRESS_FIRE_DELAY_MS = 70L
+        private const val PRESS_FIRE_DELAY_MS = 85L
         private const val SWIPE_FEEDBACK_DURATION_MS = 220L
         private const val FIRE_FEEDBACK_DURATION_MS = 210L
     }
