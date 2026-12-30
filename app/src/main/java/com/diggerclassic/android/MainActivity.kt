@@ -96,13 +96,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupSwipeController() {
         val density = resources.displayMetrics.density
-        // ~16dp swipe threshold feels razor-sharp and unambiguous in fullscreen landscape
-        val thresholdPx = 16f * density
+        // ~9dp swipe threshold gives instant flick recognition while cleanly separating taps
+        val thresholdPx = 9f * density
 
         swipeController = SwipeController(
             thresholdPx = thresholdPx,
             onDirectionChanged = { dirMask ->
                 DiggerNative.nativeSetDirection(dirMask)
+                gameView.updateActiveDirection(dirMask)
                 // Swiping on Title or Paused screen immediately starts/resumes gameplay
                 if (dirMask != DiggerNative.DIR_NONE &&
                     (currentPhase == DiggerNative.PHASE_TITLE || currentPhase == DiggerNative.PHASE_PAUSED)
@@ -110,12 +111,18 @@ class MainActivity : AppCompatActivity() {
                     DiggerNative.nativePushKey(DiggerNative.AK_START, ' '.code)
                 }
             },
-            onFirePress = {
+            onSwipeFeedback = { dirMask, x, y ->
+                gameView.showSwipeFeedback(dirMask, x, y)
+            },
+            onFirePress = { x, y ->
                 when (currentPhase) {
                     DiggerNative.PHASE_TITLE, DiggerNative.PHASE_PAUSED -> {
+                        gameView.showFireFeedback(x, y, true)
                         DiggerNative.nativePushKey(DiggerNative.AK_START, ' '.code)
                     }
                     DiggerNative.PHASE_PLAYING -> {
+                        val ready = DiggerNative.nativeIsFireReady()
+                        gameView.showFireFeedback(x, y, ready)
                         DiggerNative.nativeFirePulse()
                     }
                 }

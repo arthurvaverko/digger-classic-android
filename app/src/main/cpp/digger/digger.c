@@ -1003,8 +1003,23 @@ void killemerald(int16_t x,int16_t y)
 static bool
 getfirepflag(int n)
 {
+#if defined(_ANDROID_DIGGER)
+  if (!dgstate.netsim && n == 0)
+    return (firepflag || input_get_fire_active(n));
+#endif
   return (input_get_fire_active(n));
 }
+
+#if defined(_ANDROID_DIGGER)
+bool
+digger_is_fire_ready(void)
+{
+  int p = dgstate.curplayer;
+  if (p < 0 || p >= DIGGERS)
+    return false;
+  return (digdat[p].dob.alive && digdat[p].notfiring && digdat[p].rechargetime == 0);
+}
+#endif
 
 int diggerx(int n)
 {

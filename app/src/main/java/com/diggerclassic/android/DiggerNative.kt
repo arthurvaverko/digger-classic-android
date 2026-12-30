@@ -52,4 +52,5 @@ object DiggerNative {
     external fun nativeIsSoundOn(): Boolean
     external fun nativeSetCgaPalette(enabled: Boolean)
     external fun nativeIsCgaPalette(): Boolean
+    external fun nativeIsFireReady(): Boolean
 }

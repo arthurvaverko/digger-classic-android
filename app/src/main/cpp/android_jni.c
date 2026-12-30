@@ -208,3 +208,12 @@ Java_com_diggerclassic_android_DiggerNative_nativeIsCgaPalette(
     (void)thiz;
     return android_vid_get_cga_palette() ? JNI_TRUE : JNI_FALSE;
 }
+
+JNIEXPORT jboolean JNICALL
+Java_com_diggerclassic_android_DiggerNative_nativeIsFireReady(
+        JNIEnv *env, jobject thiz)
+{
+    (void)env;
+    (void)thiz;
+    return digger_is_fire_ready() ? JNI_TRUE : JNI_FALSE;
+}

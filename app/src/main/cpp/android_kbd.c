@@ -71,8 +71,8 @@ void android_kbd_set_fire(bool pressed)
 void android_kbd_fire_pulse(void)
 {
     pthread_mutex_lock(&kbd_mutex);
-    /* Hold fire active for 2 polls so even quick taps are never missed */
-    fire_pulse_ticks = 2;
+    /* Hold fire active for 3 polls so quick taps always register on the next tick */
+    fire_pulse_ticks = 3;
     pthread_mutex_unlock(&kbd_mutex);
 }
 

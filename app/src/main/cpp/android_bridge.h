@@ -65,5 +65,6 @@ void android_kbd_set_fire(bool pressed);
 void android_kbd_fire_pulse(void);
 void android_kbd_push_key(int16_t scancode, int16_t sym);
 void android_kbd_clear_all(void);
+bool digger_is_fire_ready(void);
 
 #endif /* DIGGER_ANDROID_BRIDGE_H */

@@ -3,17 +3,18 @@ package com.diggerclassic.android
 import kotlin.math.abs
 
 /**
- * Pure fullscreen mobile controller for Classic Digger:
+ * Low-latency fullscreen mobile controller for Classic Digger:
  * - Swipe anywhere (Up / Down / Left / Right) to steer Digger continuously.
- *   Keep dragging and bend your swipe to turn corners seamlessly without lifting.
- * - Press / tap anywhere (single tap, press-and-hold, or second finger while swiping)
+ * - Peak-tracking anchor slides along your active drag so reversing or turning 90°
+ *   triggers immediately after just [thresholdPx] with zero backtrack dead-zone.
+ * - Press / tap anywhere (quick tap, brief hold, or second finger while swiping)
  *   to fire — or start/resume from the Title / Paused screens.
  */
 class SwipeController(
     private val thresholdPx: Float,
-    private val reanchorPx: Float = thresholdPx * 1.15f,
-    private val onDirectionChanged: (Int) -> Unit,
-    private val onFirePress: () -> Unit
+    private val onDirectionChanged: (dirMask: Int) -> Unit,
+    private val onSwipeFeedback: (dirMask: Int, x: Float, y: Float) -> Unit = { _, _, _ -> },
+    private val onFirePress: (x: Float, y: Float) -> Unit
 ) {
     var activeDirection: Int = DiggerNative.DIR_NONE
         private set
@@ -21,21 +22,41 @@ class SwipeController(
     private var pointerActive = false
     private var anchorX = 0f
     private var anchorY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
     private var movedPastThreshold = false
     private var firedDuringPress = false
+    private var gestureCommittedDir = DiggerNative.DIR_NONE
 
     fun onTouchDown(x: Float, y: Float) {
         pointerActive = true
         anchorX = x
         anchorY = y
+        lastX = x
+        lastY = y
         movedPastThreshold = false
         firedDuringPress = false
+        gestureCommittedDir = DiggerNative.DIR_NONE
     }
 
     fun onTouchMove(x: Float, y: Float) {
         if (!pointerActive) {
             onTouchDown(x, y)
             return
+        }
+
+        lastX = x
+        lastY = y
+
+        // If we already committed a direction in this drag, advance the peak anchor
+        // along the active axis so reversing or turning 90° has ZERO backtrack dead-zone.
+        if (gestureCommittedDir != DiggerNative.DIR_NONE) {
+            when (gestureCommittedDir) {
+                DiggerNative.DIR_RIGHT -> if (x > anchorX) anchorX = x
+                DiggerNative.DIR_LEFT -> if (x < anchorX) anchorX = x
+                DiggerNative.DIR_DOWN -> if (y > anchorY) anchorY = y
+                DiggerNative.DIR_UP -> if (y < anchorY) anchorY = y
+            }
         }
 
         val dx = x - anchorX
@@ -55,14 +76,12 @@ class SwipeController(
             if (dy > 0f) DiggerNative.DIR_DOWN else DiggerNative.DIR_UP
         }
 
-        if (newDir != activeDirection) {
+        if (newDir != gestureCommittedDir) {
+            gestureCommittedDir = newDir
+            anchorX = x
+            anchorY = y
             setDirection(newDir)
-            anchorX = x
-            anchorY = y
-        } else if (maxDelta >= reanchorPx) {
-            // Slide anchor forward so reversing or turning 90 degrees responds immediately
-            anchorX = x
-            anchorY = y
+            onSwipeFeedback(newDir, x, y)
         }
     }
 
@@ -73,7 +92,7 @@ class SwipeController(
     fun onStationaryHold() {
         if (pointerActive && !movedPastThreshold && !firedDuringPress) {
             firedDuringPress = true
-            onFirePress()
+            onFirePress(lastX, lastY)
         }
     }
 
@@ -81,8 +100,8 @@ class SwipeController(
      * Triggered when a second finger touches anywhere on screen (e.g., pressing
      * to fire with one thumb while swiping to move with the other).
      */
-    fun onSecondaryPointerDown() {
-        onFirePress()
+    fun onSecondaryPointerDown(x: Float, y: Float) {
+        onFirePress(x, y)
     }
 
     fun onTouchUp(x: Float, y: Float) {
@@ -92,15 +111,17 @@ class SwipeController(
         val shouldFireOnLift = !movedPastThreshold && !firedDuringPress
         pointerActive = false
         firedDuringPress = false
+        gestureCommittedDir = DiggerNative.DIR_NONE
 
         if (shouldFireOnLift) {
-            onFirePress()
+            onFirePress(x, y)
         }
     }
 
     fun onTouchCancel() {
         pointerActive = false
         firedDuringPress = false
+        gestureCommittedDir = DiggerNative.DIR_NONE
     }
 
     fun stopMovement() {
